@@ -101,7 +101,7 @@ public class AccountService {
         if(rows==0){
             throw new BizException(409,"扣款失败（余额不足或并发冲突），请重试");
         }
-        long balanceAfter=account.getBalance()+req.getAmount();
+        long balanceAfter=account.getBalance()-req.getAmount();
         saveLog(req.getOrderNo(),req.getUserId(),CHANGE_TYPE_DEDUCT,req.getAmount(),balanceAfter);
         return getByUserId(req.getUserId());
     }
