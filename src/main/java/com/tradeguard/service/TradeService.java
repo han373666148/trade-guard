@@ -93,4 +93,48 @@ public class TradeService {
         return "ORD"+now.format(ORDER_NO_TIME_FMT)+random;
     }
 
+    /**
+     * 关闭未支付订单：INIT(0) -> CLOSED(2)（不动钱，单条 CAS 更新即原子操作）
+     * @param orderNo
+     * @return
+     */
+    public TradeOrder closeOrder(String orderNo) {
+        TradeOrder order=getByOrderNo(orderNo);
+        TradeStatusEnum currentStatus=TradeStatusEnum.fromCode(order.getStatus());
+        currentStatus.assertCanTransitTo(TradeStatusEnum.CLOSED);
+        int row=tradeOrderMapper.updateStatus(
+                orderNo,
+                TradeStatusEnum.INIT.getCode(),
+                TradeStatusEnum.CLOSED.getCode()
+        );
+        if(row==0){
+            throw new BizException(409,"订单状态已变更，无法关闭");
+        }
+        return getByOrderNo(orderNo);
+    }
+
+    /**
+     * 原路退款：PAID(1) -> REFUNDED(3) + 联动账户退余额 + 记退款流水（同一事务）
+     * @param orderNo
+     * @return
+     */
+    public TradeOrder refundOrder(String orderNo) {
+        TradeOrder order = getByOrderNo(orderNo);
+        TradeStatusEnum currentStatus = TradeStatusEnum.fromCode(order.getStatus());
+        currentStatus.assertCanTransitTo(TradeStatusEnum.REFUNDED);
+        int row = tradeOrderMapper.updateStatus(
+                orderNo,
+                TradeStatusEnum.PAID.getCode(),
+                TradeStatusEnum.REFUNDED.getCode()
+        );
+        if (row == 0) {
+            throw new BizException(409, "订单状态已变更，请勿重复退款");
+        }
+        AccountChangeRequest refundReq=new AccountChangeRequest();
+        refundReq.setOrderNo(order.getOrderNo());
+        refundReq.setUserId(order.getUserId());
+        refundReq.setAmount(order.getAmount());
+        accountService.refund(refundReq);
+        return getByOrderNo(orderNo);
+    }
 }

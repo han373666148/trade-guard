@@ -25,6 +25,7 @@ public class AccountService {
 
     private static final int CHANGE_TYPE_RECHARGE = 1;
     private static final int CHANGE_TYPE_DEDUCT = 2;
+    private static final int CHANGE_TYPE_REFUND = 3;
 
     private final AccountMapper accountMapper;
     private final AccountLogMapper accountLogMapper;
@@ -137,5 +138,23 @@ public class AccountService {
         log.setBalanceAfter(balanceAfter);
         log.setCreatedAt(LocalDateTime.now());
         accountLogMapper.insert(log);
+    }
+
+    /**
+     * 原路退款（乐观锁退回余额 + 同事务记类型 3 退款流水）
+     * @param req
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Account refund(AccountChangeRequest req) {
+        Account account=getByUserId(req.getUserId());
+        int rows=accountMapper.rechargeWithVersion(
+                req.getUserId(),req.getAmount(),account.getVersion()
+        );
+        if(rows==0){
+            throw new BizException(409, "并发退款冲突，请重试");
+        }
+        long balanceAfter=account.getBalance()+req.getAmount();
+        saveLog(req.getOrderNo(),req.getUserId(),CHANGE_TYPE_REFUND,req.getAmount(),balanceAfter);
+        return getByUserId(req.getUserId());
     }
 }

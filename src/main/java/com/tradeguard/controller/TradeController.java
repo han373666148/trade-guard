@@ -44,4 +44,24 @@ public class TradeController {
     public Result<TradeOrder> getOrder(@PathVariable String orderNo) {
         return Result.ok(tradeService.getByOrderNo(orderNo));
     }
+
+    /**
+     *关闭订单
+     * @param orderNo
+     * @return
+     */
+    @PostMapping("/close/{orderNo}")
+    public Result<TradeOrder> close(@PathVariable String orderNo) {
+        return Result.ok(tradeService.closeOrder(orderNo));
+    }
+
+    /**
+     * 原路退款
+     * @param orderNo
+     * @return
+     */
+    @PostMapping("/refund/{orderNo}")
+    public Result<TradeOrder> refund(@PathVariable String orderNo) {
+        return Result.ok(tradeService.refundOrder(orderNo));
+    }
 }
