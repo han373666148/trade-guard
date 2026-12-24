@@ -1,5 +1,6 @@
 package com.tradeguard.controller;
 
+import com.tradeguard.annotation.Idempotent;
 import com.tradeguard.common.Result;
 import com.tradeguard.dto.AccountChangeRequest;
 import com.tradeguard.dto.AccountCreateRequest;
@@ -44,6 +45,7 @@ public class AccountController {
      * @param req
      * @return
      */
+    @Idempotent(prefix = "account:recharge", key = "#req.orderNo", expireSeconds = 10, message = "充值请求处理中，请勿重复提交")
     @PostMapping("/recharge")
     public Result<Account> recharge(@Valid @RequestBody AccountChangeRequest req){
         return Result.ok(accountService.recharge(req));
@@ -54,6 +56,7 @@ public class AccountController {
      * @param req
      * @return
      */
+    @Idempotent(prefix = "account:deduct", key = "#req.orderNo", expireSeconds = 10, message = "扣款请求处理中，请勿重复提交")
     @PostMapping("/deduct")
     public Result<Account> deduct(@Valid @RequestBody AccountChangeRequest req){
         return Result.ok(accountService.deduct(req));

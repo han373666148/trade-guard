@@ -25,6 +25,8 @@ public class TradeService {
     private final TradeOrderMapper tradeOrderMapper;
     private  final AccountService accountService;
 
+    private final LocalMessageService localMessageService;
+
     /**
      * 1. 创建待支付订单（初始状态：0-INIT）
      * @param req
@@ -68,8 +70,8 @@ public class TradeService {
         deductReq.setUserId(order.getUserId());
         deductReq.setAmount(order.getAmount());
         accountService.deduct(deductReq);
+        localMessageService.savePaySuccessMessage(order);
         return getByOrderNo(orderNo);
-
     }
 
     /**
