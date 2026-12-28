@@ -2,6 +2,7 @@ package com.tradeguard.aspect;
 
 import com.tradeguard.annotation.Idempotent;
 import com.tradeguard.common.BizException;
+import io.lettuce.core.RedisException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -12,6 +13,7 @@ import org.springframework.core.DefaultParameterNameDiscoverer;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.expression.ExpressionParser;
@@ -63,37 +65,45 @@ public class IdempotentAspect {
             throw new BizException(400, "防重 Key 不能为空");
         }
         String redisKey = "idempotent:" + idempotent.prefix() + ":" + bizKey;
-
-        // 2. 生成当前请求专属 Token，并执行 Lua 脚本原子抢占 Key
-        //    注意：StringRedisTemplate 传参必须是 String，所以过期时间要转成 String.valueOf(...)
         String requestToken = UUID.randomUUID().toString();
-        Long acquired = stringRedisTemplate.execute(
-                ACQUIRE_SCRIPT,
-                Collections.singletonList(redisKey),
-                requestToken,
-                String.valueOf(idempotent.expireSeconds())
-        );
-
-        // 3. 返回值不是 1，说明 Key 已存在 -> 直接拦截，不执行目标业务方法！
-        if (!Long.valueOf(1L).equals(acquired)) {
-            log.warn("触发防重拦截，redisKey={}", redisKey);
-            throw new BizException(409, idempotent.message());
+        boolean acquired = false;
+        try {
+            Long result = stringRedisTemplate.execute(
+                    ACQUIRE_SCRIPT,
+                    Collections.singletonList(redisKey),
+                    requestToken,
+                    String.valueOf(idempotent.expireSeconds())
+            );
+            if (!Long.valueOf(1L).equals(result)) {
+                log.warn("触发防重拦截，redisKey={}", redisKey);
+                throw new BizException(409, idempotent.message());
+            }
+            acquired = true;
+        } catch (DataAccessException | RedisException e) {
+            // Redis 故障时降级放行，由数据库状态机 CAS 与唯一索引兜底幂等
+            log.error("Redis 防重抢占异常，降级放行，redisKey={}", redisKey, e);
         }
 
-        // 4. 放行执行真实业务逻辑
         try {
             return joinPoint.proceed();
         } catch (Throwable ex) {
-            // 5. 如果业务执行失败（如余额不足）且配置了异常释放，用 Lua 安全删掉 Key，方便用户立刻重试
-            if (idempotent.deleteOnException()) {
-                stringRedisTemplate.execute(
-                        RELEASE_SCRIPT,
-                        Collections.singletonList(redisKey),
-                        requestToken
-                );
-                log.info("业务异常已安全释放防重 Key，redisKey={}", redisKey);
+            if (acquired && idempotent.deleteOnException()) {
+                releaseQuietly(redisKey, requestToken);
             }
             throw ex;
+        }
+    }
+
+    private void releaseQuietly(String redisKey, String requestToken) {
+        try {
+            stringRedisTemplate.execute(
+                    RELEASE_SCRIPT,
+                    Collections.singletonList(redisKey),
+                    requestToken
+            );
+            log.info("业务异常已释放防重 Key，redisKey={}", redisKey);
+        } catch (DataAccessException | RedisException e) {
+            log.error("Redis 释放防重 Key 失败，等待 TTL 自动过期，redisKey={}", redisKey, e);
         }
     }
 
@@ -103,7 +113,7 @@ public class IdempotentAspect {
     private String parseKey(ProceedingJoinPoint joinPoint, String spel) {
         MethodSignature signature = (MethodSignature) joinPoint.getSignature();
         Method method = signature.getMethod();
-        String[] paramNames = NAME_DISCOVERER.getParameterNames(method);
+        String[] paramNames = IdempotentAspect.NAME_DISCOVERER.getParameterNames(method);
         Object[] args = joinPoint.getArgs();
 
         StandardEvaluationContext context = new StandardEvaluationContext();

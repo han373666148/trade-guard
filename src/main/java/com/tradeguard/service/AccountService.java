@@ -14,10 +14,12 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 @RequiredArgsConstructor
@@ -26,6 +28,7 @@ public class AccountService {
     private static final int CHANGE_TYPE_RECHARGE = 1;
     private static final int CHANGE_TYPE_DEDUCT = 2;
     private static final int CHANGE_TYPE_REFUND = 3;
+    private static final int MAX_DEDUCT_RETRY=3;
 
     private final AccountMapper accountMapper;
     private final AccountLogMapper accountLogMapper;
@@ -90,21 +93,35 @@ public class AccountService {
     /**
      * 扣款（balance >= amount AND version 乐观锁防超扣 + 同事务记流水）
      */
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class,isolation= Isolation.READ_COMMITTED)
     public Account deduct(AccountChangeRequest req) {
-        Account account=getByUserId(req.getUserId());
-        if(account.getBalance()<req.getAmount()){
-            throw new BizException(400, "余额不足，当前余额(分)=" + account.getBalance());
+        for(int attempt=1;attempt<=MAX_DEDUCT_RETRY;attempt++){
+            Account account=getByUserId(req.getUserId());
+            if(account.getBalance()<req.getAmount()){
+                throw new BizException(400, "余额不足，当前余额(分)=" + account.getBalance());
+            }
+            int rows=accountMapper.deductWithVersion(
+                    req.getUserId(),req.getAmount(),account.getVersion()
+            );
+            if(rows>0){
+                long balanceAfter=account.getBalance()-req.getAmount();
+                saveLog(req.getOrderNo(),req.getUserId(),CHANGE_TYPE_DEDUCT,req.getAmount(),balanceAfter);
+                return getByUserId(req.getUserId());
+            }
+            if(attempt<MAX_DEDUCT_RETRY){
+                sleepBackoff();
+            }
         }
-        int rows=accountMapper.deductWithVersion(
-                req.getUserId(),req.getAmount(),account.getVersion()
-        );
-        if(rows==0){
             throw new BizException(409,"扣款失败（余额不足或并发冲突），请重试");
+    }
+
+    private void sleepBackoff() {
+        try {
+            Thread.sleep(ThreadLocalRandom.current().nextInt(10, 31));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new BizException(500,"扣款重试被中断");
         }
-        long balanceAfter=account.getBalance()-req.getAmount();
-        saveLog(req.getOrderNo(),req.getUserId(),CHANGE_TYPE_DEDUCT,req.getAmount(),balanceAfter);
-        return getByUserId(req.getUserId());
     }
 
     /**

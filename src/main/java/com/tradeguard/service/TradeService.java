@@ -10,6 +10,7 @@ import com.tradeguard.mapper.TradeOrderMapper;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -52,7 +53,7 @@ public class TradeService {
      * @param orderNo
      * @return
      */
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class,isolation= Isolation.READ_COMMITTED)
     public TradeOrder payOrder(String orderNo) {
         TradeOrder order=getByOrderNo(orderNo);
         TradeStatusEnum currentStatus=TradeStatusEnum.fromCode(order.getStatus());
@@ -120,6 +121,7 @@ public class TradeService {
      * @param orderNo
      * @return
      */
+    @Transactional(rollbackFor = Exception.class)
     public TradeOrder refundOrder(String orderNo) {
         TradeOrder order = getByOrderNo(orderNo);
         TradeStatusEnum currentStatus = TradeStatusEnum.fromCode(order.getStatus());

@@ -7,7 +7,7 @@ import org.apache.ibatis.annotations.Update;
 
 public interface TradeOrderMapper extends BaseMapper<TradeOrder> {
     @Update("""
-            UPDATE trade_guard.t_trade_order
+            UPDATE t_trade_order
             SET status=#{toStatus},
                 updated_at=NOW()
             WHERE order_no=#{orderNo}

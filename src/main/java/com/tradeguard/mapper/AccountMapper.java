@@ -10,7 +10,7 @@ import org.apache.ibatis.annotations.Update;
 public interface AccountMapper extends BaseMapper<Account> {
 
     @Update("""
-            UPDATE trade_guard.t_account
+            UPDATE t_account
             SET balance = balance + #{amount},
                 version = version + 1,
                 updated_at = NOW()
@@ -22,7 +22,7 @@ public interface AccountMapper extends BaseMapper<Account> {
                             @Param("version") Integer version);
 
     @Update("""
-            UPDATE trade_guard.t_account
+            UPDATE t_account
             SET balance = balance - #{amount},
                 version = version + 1,
                 updated_at = NOW()
