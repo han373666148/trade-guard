@@ -71,4 +71,9 @@ public class LocalMessageService {
                         .orderByDesc(LocalMessage::getId)
         );
     }
+
+    public void markSent(String msgId) {
+        localMessageMapper.markSent(msgId);
+    }
+
 }

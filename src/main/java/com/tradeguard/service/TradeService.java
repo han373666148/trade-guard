@@ -4,14 +4,18 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.tradeguard.common.BizException;
 import com.tradeguard.dto.AccountChangeRequest;
 import com.tradeguard.dto.TradeCreateRequest;
+import com.tradeguard.entity.LocalMessage;
 import com.tradeguard.entity.TradeOrder;
 import com.tradeguard.enums.TradeStatusEnum;
 import com.tradeguard.mapper.TradeOrderMapper;
+import com.tradeguard.mq.TradeEventPublisher;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -27,6 +31,7 @@ public class TradeService {
     private  final AccountService accountService;
 
     private final LocalMessageService localMessageService;
+    private final TradeEventPublisher tradeEventPublisher;
 
     /**
      * 1. 创建待支付订单（初始状态：0-INIT）
@@ -71,7 +76,13 @@ public class TradeService {
         deductReq.setUserId(order.getUserId());
         deductReq.setAmount(order.getAmount());
         accountService.deduct(deductReq);
-        localMessageService.savePaySuccessMessage(order);
+        LocalMessage msg=localMessageService.savePaySuccessMessage(order);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                tradeEventPublisher.sendAsync(msg);
+            }
+        });
         return getByOrderNo(orderNo);
     }
 
