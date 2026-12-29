@@ -83,10 +83,20 @@ public class LocalMessageService {
         localMessageMapper.markSent(msgId);
     }
 
+    /**
+     * 看哪些信息需要补发
+     * @param limit
+     * @return
+     */
     public List<LocalMessage> listDueMessages(int limit) {
         return localMessageMapper.selectDueMessages(limit);
     }
 
+    /**
+     * 抢占消息
+     * @param id
+     * @return
+     */
     public boolean claimForRetry(Long id) {
         return localMessageMapper.claimForRetry(id) > 0;
     }

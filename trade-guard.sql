@@ -64,5 +64,5 @@ CREATE TABLE t_reconcile_diff (
                                   status TINYINT NOT NULL DEFAULT 0 COMMENT '0-待处理 1-已修复',
                                   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                                   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-                                  KEY idx_date_status (reconcile_date, status)
+                                  KEY idx_date_status (reconcile_date, status),UNIQUE KEY uk_date_order_type (reconcile_date, order_no, diff_type)
 ) ENGINE=InnoDB COMMENT='对账差异记录表';
