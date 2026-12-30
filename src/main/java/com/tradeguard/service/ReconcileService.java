@@ -1,6 +1,7 @@
 package com.tradeguard.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.tradeguard.common.BizException;
 import com.tradeguard.entity.AccountLog;
 import com.tradeguard.entity.ReconcileDiff;
 import com.tradeguard.entity.TradeOrder;
@@ -153,5 +154,26 @@ public class ReconcileService {
         diff.setLogAmount(logAmount);
         diff.setStatus(STATUS_PENDING);
         return reconcileDiffMapper.insertIgnore(diff);
+    }
+
+    public List<ReconcileDiff> listDiffs(LocalDate reconcileDate, Integer status) {
+        return reconcileDiffMapper.selectList(
+                new LambdaQueryWrapper<ReconcileDiff>()
+                        .eq(reconcileDate != null, ReconcileDiff::getReconcileDate, reconcileDate)
+                        .eq(status != null, ReconcileDiff::getStatus, status)
+                        .orderByDesc(ReconcileDiff::getId)
+        );
+    }
+
+    public ReconcileDiff fixDiff(Long id) {
+        ReconcileDiff diff = reconcileDiffMapper.selectById(id);
+        if (diff == null) {
+            throw new BizException(404, "对账差异记录不存在");
+        }
+        int updated = reconcileDiffMapper.markFixed(id);
+        if (updated == 0) {
+            throw new BizException(409, "该差异记录已修复，请勿重复核销");
+        }
+        return reconcileDiffMapper.selectById(id);
     }
 }
