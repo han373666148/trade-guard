@@ -75,7 +75,7 @@ public class TradeController {
     }
 
     /**
-     *查询某笔订单关联的本地消息（验收专用）
+     * 查询订单关联的本地消息
      * @param orderNo
      * @return
      */

@@ -2,8 +2,6 @@ package com.tradeguard.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.tradeguard.entity.Account;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;
 

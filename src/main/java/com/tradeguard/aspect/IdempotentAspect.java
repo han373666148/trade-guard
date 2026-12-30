@@ -56,7 +56,7 @@ public class IdempotentAspect {
      */
     @Around("@annotation(com.tradeguard.annotation.Idempotent)")
     public Object around(ProceedingJoinPoint joinPoint) throws Throwable {
-        // 直接从被拦截的方法上取出 @Idempotent 注解（彻底避开 AOP 参数绑定坑）
+        // 从目标方法提取 @Idempotent 元数据
         MethodSignature signature = (MethodSignature) joinPoint.getSignature();
         Idempotent idempotent = signature.getMethod().getAnnotation(Idempotent.class);
         // 1. 解析 SpEL 表达式，动态提取本次请求的防重业务 Key（如订单号）

@@ -69,7 +69,7 @@ public class LocalMessageService {
     }
 
     /**
-     * 按业务单号查询关联消息（验收与排查用）
+     * 按业务单号查询关联消息
      */
     public List<LocalMessage> listByBizKey(String bizKey) {
         return localMessageMapper.selectList(

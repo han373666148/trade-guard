@@ -19,7 +19,7 @@ public class LocalMessageRetryJob {
     private final LocalMessageService localMessageService;
     private final TradeEventPublisher tradeEventPublisher;
 
-    @Scheduled(fixedRate = 5000)
+    @Scheduled(fixedDelay = 5000)
     public void retryPendingMessages() {
         List<LocalMessage> dueMessages=localMessageService.listDueMessages(BATCH_SIZE);
         if (dueMessages.isEmpty()){

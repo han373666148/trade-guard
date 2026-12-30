@@ -1,7 +1,6 @@
 package com.tradeguard.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.tradeguard.entity.AccountLog;
 import com.tradeguard.entity.TradeOrder;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
