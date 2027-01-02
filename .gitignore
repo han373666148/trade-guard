@@ -32,6 +32,10 @@ build/
 ### VS Code ###
 .vscode/
 
-### Local API Test ###
+### Local API Test & Secrets ###
 .postman/
 postman/
+.env
+**/application-local.yaml
+**/application-local.yml
+**/application-*.local.yaml

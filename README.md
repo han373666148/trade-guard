@@ -118,7 +118,7 @@ flowchart LR
 ## 本地快速启动
 
 1. **初始化数据库**：在 MySQL 8.0 中执行 [trade-guard.sql](trade-guard.sql) 创建 `trade_guard` 库与 5 张核心表。
-2. **启动中间件**：确保本地 MySQL（`3306`）、Redis（`6379`）、RabbitMQ（`5672`）正常运行，按需修改 `src/main/resources/application.yaml` 中的连接配置。
+2. **配置中间件与本地密钥**：确保本地 MySQL（`3306`）、Redis（`6379`）、RabbitMQ（`5672`）正常运行；通过环境变量（`MYSQL_PASSWORD` / `REDIS_PASSWORD` / `RABBITMQ_PASSWORD`）或在 `src/main/resources/application-local.yaml`（已被 `.gitignore` 忽略）中配置本地连接密码。
 3. **启动应用**：
    ```bash
    ./mvnw spring-boot:run
